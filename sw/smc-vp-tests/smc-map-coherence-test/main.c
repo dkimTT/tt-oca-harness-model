@@ -25,14 +25,16 @@ extern int printf(const char *fmt, ...);
 /* Pre-realignment bases, kept local so a regression that resurrects one is
  * caught even though the macros are gone from smc_common.h.
  *
- * The old OCTS base (0xC000_E000) is deliberately NOT probed: Phase 2 shrank
- * periph_main to the RTL end 0xC000_B800, so that address no longer decodes
- * anywhere and the fabric answers TLM_ADDRESS_ERROR.  The cluster turns that
- * into a load fault and common/start.S traps forever, which would hang this
- * ELF rather than fail it.  The positive OCTS check at 0xC000_A000 already
- * proves the timer moved. */
+ * The old OCTS base (0xC000_E000) is deliberately NOT probed: periph_main
+ * ends at the RTL misc_wrap page end 0xC000_E000, so that address no longer
+ * decodes anywhere and the fabric answers TLM_ADDRESS_ERROR.  The cluster
+ * turns that into a load fault and common/start.S traps forever, which would
+ * hang this ELF rather than fail it.  The positive OCTS check at 0xC000_A000
+ * already proves the timer moved. */
 #define OLD_AVSBUS_BASE     0xC0008000ULL
 #define OLD_AOU_BASE        0xC0004000ULL
+#define OLD_MISC_WRAP_BASE  0xC0002800ULL
+#define OLD_EFUSE_CTRL_BASE 0xC0008000ULL
 
 #define AOU_IP_VERSION      0x00u
 #define AOU_IP_VERSION_EXP  0x00010000u
@@ -151,10 +153,10 @@ int main(void)
     expect_eq("MISC stub", REG_READ(SMC_MISC_WRAP_BASE), SMC_STUB_MAGIC_MISC);
     /* chip_config.LC_STATE (misc_wrap + 0x10C) holds its reset value with no SEP to drive it. */
     expect_eq("LC_STATE reset", REG_READ(SMC_MISC_WRAP_BASE + 0x10C) & 0xFFu, 0x0Fu);
-    expect_eq("EFUSE_MAP stub", REG_READ(SMC_EFUSE_MAP_BASE),
-              SMC_STUB_MAGIC_EFUSE_MAP);
     expect_eq("EFUSE_CTRL stub", REG_READ(SMC_EFUSE_CTRL_BASE),
               SMC_STUB_MAGIC_EFUSE_CTL);
+    expect_eq("EFUSE_MAP stub", REG_READ(SMC_EFUSE_MAP_BASE),
+              SMC_STUB_MAGIC_EFUSE_MAP);
     expect_eq("DTP stub", REG_READ(SMC_DTP_CTRL_BASE), SMC_STUB_MAGIC_DTP);
 
     /* ---- Negative: vacated slots must not answer as their old owner --- */
@@ -163,6 +165,10 @@ int main(void)
               REG_READ(OLD_AVSBUS_BASE + AVS_CFG_0), AVS_CFG_0_RESET);
     expect_ne("old AOU slot 0xC000_4000",
               REG_READ(OLD_AOU_BASE + AOU_IP_VERSION), AOU_IP_VERSION_EXP);
+    expect_ne("old MISC slot 0xC000_2800",
+              REG_READ(OLD_MISC_WRAP_BASE), SMC_STUB_MAGIC_MISC);
+    expect_ne("old EFUSE_CTRL slot 0xC000_8000",
+              REG_READ(OLD_EFUSE_CTRL_BASE), SMC_STUB_MAGIC_EFUSE_CTL);
 
     /* D3=U1 guard: the 16550 lives at wrap +0x100, so a UART-style scratch
      * write at wrap +0x00 must not stick.  If it does, someone re-bound the

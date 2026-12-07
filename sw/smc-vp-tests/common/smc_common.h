@@ -31,7 +31,6 @@
 #define SMC_WDT2_BASE        0xC0000800ULL
 #define SMC_WDT3_BASE        0xC0000C00ULL
 #define SMC_RESET_BASE       0xC0002000ULL
-#define SMC_MISC_WRAP_BASE   0xC0002800ULL  /* named stub (RTL misc_wrap) */
 #define SMC_GPIO_INTF_BASE   0xC0003000ULL  /* named stub (RTL gpio_intf) */
 #define SMC_AVSBUS_BASE      0xC0004000ULL
 #define SMC_I2C0_BASE        0xC0005000ULL
@@ -43,8 +42,8 @@
 #define SMC_UART1_BASE       0xC0006500ULL
 #define SMC_UART2_BASE       0xC0006900ULL
 #define SMC_UART3_BASE       0xC0006D00ULL
-#define SMC_EFUSE_MAP_BASE   0xC0007000ULL  /* named stub */
-#define SMC_EFUSE_CTRL_BASE  0xC0008000ULL  /* named stub */
+#define SMC_EFUSE_CTRL_BASE  0xC0007000ULL  /* named stub */
+#define SMC_EFUSE_MAP_BASE   0xC0007800ULL  /* named stub */
 /* AOU: D1=A VP-only park in the post-UART gap (not an smc_top slot). */
 #define SMC_AOU_BASE         0xC000C000ULL
 #define SMC_TELEMETRY_BASE   0xC0009000ULL
@@ -53,10 +52,12 @@
 #define SMC_TELEMETRY2_BASE  (SMC_TELEMETRY_BASE + 0x200ULL)
 #define SMC_OCTS_TIMER_BASE  0xC000A000ULL
 #define SMC_DTP_CTRL_BASE    0xC000B000ULL  /* named stub */
+#define SMC_MISC_WRAP_BASE   0xC000D000ULL  /* named stub (RTL misc_wrap) */
 #define SMC_CPU_CTRL_FP_BASE 0xC0039000ULL
 /* Live cpu_ctrl.rdl path is cluster.ctrl @ front-port; dual periph bind dropped. */
 #define SMC_CPU_CTRL_BASE    SMC_CPU_CTRL_FP_BASE
 #define SMC_BASE_CONFIG_BASE 0xC0010000ULL
+#define SMC_ZEROER_BASE      0xC0011000ULL
 #define SMC_DMA_BASE         0xC0038000ULL
 #define SMC_I3C_BASE         0xC003A000ULL
 #define SMC_BOOTROM_BASE     0xC0040000ULL
@@ -69,7 +70,6 @@
 #define SMC_PLIC_BASE        0xC4000000ULL
 #define SMC_CLINT_BASE       0xC8000000ULL
 #define SMC_BEU_BASE         0xC8010000ULL
-#define SMC_ZEROER_BASE      0xC0038200ULL
 /* Stub identity tokens (offset 0) for map-coherence / decode checks. */
 #define SMC_STUB_MAGIC_GPIO      0x4750494Fu  /* 'GPIO' */
 #define SMC_STUB_MAGIC_MISC      0x4D495343u  /* 'MISC' */
@@ -385,7 +385,7 @@
 #define BEU_SRC_DCACHE_CORRECTABLE    6u  /* dec_error */
 #define BEU_SRC_DCACHE_UNCORRECTABLE  7u  /* deu_error */
 
-/* memory_zeroer (AXI zeroer) — base 0xC003_8200, window 0x18.
+/* memory_zeroer (AXI zeroer) — base 0xC001_1000, window 0x18.
  * NOTE: these are 64-bit registers and the model only accepts naturally
  * aligned 8-byte accesses — use REG_READ64 / REG_WRITE64, not REG_WRITE. */
 
