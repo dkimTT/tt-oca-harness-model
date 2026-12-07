@@ -102,8 +102,9 @@ reset_unit::reset_unit(sc_core::sc_module_name name, reset_unit_cfg cfg)
         cfg_.num_subsystems > reset_unit_cfg::MAX_SUBSYSTEMS) {
         SC_REPORT_FATAL(name, "reset_unit num_subsystems must be in 1..32");
     }
-    if (cfg_.ref_clk_period_ns < 0.0) {
-        SC_REPORT_FATAL(name, "reset_unit ref_clk_period_ns must be >= 0");
+    // The FLR timing divides by the period, and a clock has a non-zero period.
+    if (!(cfg_.ref_clk_period_ns > 0.0)) {
+        SC_REPORT_FATAL(name, "reset_unit ref_clk_period_ns must be > 0");
     }
     if (cfg_.access_delay_ns < 0.0) {
         SC_REPORT_FATAL(name, "reset_unit access_delay_ns must be >= 0");

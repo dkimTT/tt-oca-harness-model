@@ -60,7 +60,7 @@
  * 0xC0    ISOLATE_REQ_VIS                      r    (HW)         bit0=isolate_req_pin, [5:4]=cool_reset_cause
  * 0xC4    ISOLATE_REQ_FLR_COUNTER_VALUE        rw   0x00000000   Isolation timeout N (cycles) before the cool reset
  * 0xC8    ISOLATE_REQ_FLR_RESET_COUNTER_VALUE  rw   0x00000000   Cool-reset hold M (cycles); 0 ⇒ no sequence
- * 0xCC    ISOLATE_REQ_ACK_CAPTURE              r    0x00000000   isolate_req_ack_i captured when the cool reset asserts
+ * 0xCC    ISOLATE_REQ_ACK_CAPTURE              r    0x00000000   isolate_req_ack_i captured in the clock before the cool reset asserts
  * ```
  *
  * Holes inside the window are RAZ/WI; accesses ≥ `WINDOW_SIZE` →
@@ -127,7 +127,7 @@
  * | Name               | Type     | Default | Mutability | Purpose |
  * |--------------------|----------|---------|------------|---------|
  * | `num_subsystems`   | unsigned | 32      | immutable  | Sizes `ss_reset_ctrl_o[]` (1..32; reg fields are 32-bit). |
- * | `ref_clk_period_ns`| double   | 10.0    | immutable  | Reference-clock period used for FLR counter timing. |
+ * | `ref_clk_period_ns`| double   | 10.0    | immutable  | Reference-clock period used for FLR counter timing (> 0). |
  * | `access_delay_ns`  | double   | 2.0     | mutable    | TLM `b_transport` annotated delay (AXI-Lite latency). |
  *
  * Override before construction via the CCI broker:
