@@ -687,6 +687,7 @@ smc_platform::smc_platform(sc_core::sc_module_name name)
         stub_efuse_ctrl.irq_o.bind(stub_irq_sig[s++]);
         stub_dtp_ctrl.irq_o.bind(stub_irq_sig[s++]);
         stub_dfx_ctrl.irq_o.bind(stub_irq_sig[s++]);
+        stub_pwm.irq_o.bind(stub_irq_sig[s++]);
         stub_cluster_ctrl.irq_o.bind(stub_irq_sig[s++]);
         stub_ifetch.irq_o.bind(stub_irq_sig[s++]);
         stub_data.irq_o.bind(stub_irq_sig[s++]);
