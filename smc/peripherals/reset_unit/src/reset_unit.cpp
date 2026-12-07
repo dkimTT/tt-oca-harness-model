@@ -126,6 +126,11 @@ reset_unit::reset_unit(sc_core::sc_module_name name, reset_unit_cfg cfg)
               << isolate_req_ack_i << ss_reset_complete_i << captured_straps_i;
     dont_initialize();
 
+    // SC_METHOD: cause / ack-capture record, a clock before the assertion.
+    SC_METHOD(flr_latch_method);
+    sensitive << flr_latch_event_;
+    dont_initialize();
+
     // SC_METHOD: FLR cool-reset pulse edges.
     SC_METHOD(flr_assert_method);
     sensitive << flr_assert_event_;
@@ -259,11 +264,13 @@ void reset_unit::clear_cold_regs(bool isolate_pin)
         isolate_req_pinen_reg_ = 0;
     }
     // A cold reset abandons a sequence in progress.
+    flr_latch_event_.cancel();
     flr_assert_event_.cancel();
     flr_deassert_event_.cancel();
     flr_cool_n_  = true;
     seq_busy_    = false;
     seq_waiting_ = false;
+    seq_latched_ = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -285,6 +292,7 @@ void reset_unit::flr_kick()
     }
     seq_busy_    = true;
     seq_waiting_ = flr_counter_value_ != 0;
+    seq_latched_ = false;
     seq_start_   = sc_core::sc_time_stamp();
 
     const sc_core::sc_time assert_at =
@@ -292,13 +300,36 @@ void reset_unit::flr_kick()
     const sc_core::sc_time release_at =
         assert_at + ref_clk_period_ * double(flr_reset_counter_value_);
 
+    // The clock that ends the wait is the one before the assertion. With no
+    // wait it is the trigger clock itself.
+    if (flr_counter_value_ == 0) {
+        latch_record();
+    } else {
+        flr_latch_event_.notify(assert_at - ref_clk_period_);
+    }
     flr_assert_event_.notify(assert_at);
     flr_deassert_event_.notify(release_at);
 }
 
+void reset_unit::latch_record()
+{
+    const uint32_t acks = isolate_req_ack_i.read();
+    seq_latched_      = true;
+    cool_reset_cause_ = acks_done(acks) ? reset_unit_cfg::COOL_CAUSE_SEQ_ACK
+                                        : reset_unit_cfg::COOL_CAUSE_SEQ_TIMEOUT;
+    ack_capture_      = acks;
+}
+
+void reset_unit::flr_latch_method()
+{
+    if (!seq_latched_) {
+        latch_record();
+    }
+}
+
 void reset_unit::check_acks()
 {
-    if (!seq_waiting_ || !acks_done(isolate_req_ack_i.read())) {
+    if (!seq_waiting_ || seq_latched_ || !acks_done(isolate_req_ack_i.read())) {
         return;
     }
     // The acknowledge is first seen in reference clock `seen`; the wait counts
@@ -308,6 +339,9 @@ void reset_unit::check_acks()
     if (seen >= flr_counter_value_) {
         return;
     }
+    // The clock that sees the acknowledges ends the wait: record it now.
+    flr_latch_event_.cancel();
+    latch_record();
     const sc_core::sc_time assert_at  = ref_clk_period_ * double(seen + 1);
     const sc_core::sc_time release_at =
         assert_at + ref_clk_period_ * double(flr_reset_counter_value_);
@@ -318,12 +352,8 @@ void reset_unit::check_acks()
 
 void reset_unit::flr_assert_method()
 {
-    const uint32_t acks = isolate_req_ack_i.read();
-    seq_waiting_      = false;
-    cool_reset_cause_ = acks_done(acks) ? reset_unit_cfg::COOL_CAUSE_SEQ_ACK
-                                        : reset_unit_cfg::COOL_CAUSE_SEQ_TIMEOUT;
-    ack_capture_      = acks;
-    flr_cool_n_       = false; // assert cool reset (active-low)
+    seq_waiting_ = false;
+    flr_cool_n_  = false; // assert cool reset (active-low)
     process_state_change();
 }
 

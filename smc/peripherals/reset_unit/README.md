@@ -141,8 +141,9 @@ See `doc/implementation.adoc` for the CCI catalogue and `smc-vp` bind.
   reference clock after the clock that sees them, once `isolate_req_ack_i` is
   high for every bit of `ISOLATE_REQ_SMCEN_REG` (and that register is
   non-zero). `ISOLATE_REQ_VIS[5:4]` records the cause (`pin`, `seq_ack`,
-  `seq_timeout`) and `ISOLATE_REQ_ACK_CAPTURE` the acknowledges at assertion;
-  both survive the cool reset.
+  `seq_timeout`) and `ISOLATE_REQ_ACK_CAPTURE` the acknowledges, both taken in the clock that
+  ends the wait (one reference clock before the assertion); both survive the
+  cool reset.
 - **Isolate request**:
   `isolate_req_o[i] = ISOLATE_REQ_REG[i] | (ISOLATE_REQ_PINEN_REG[i] & pin) | (ISOLATE_REQ_SMCEN_REG[i] & smc_latch)`.
 - **Reset domains**: a cold reset clears every register; a cool/FLR reset

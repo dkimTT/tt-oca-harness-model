@@ -110,9 +110,13 @@
  * clock in which that held. The edge is sampled at reference-clock
  * granularity relative to the trigger; synchroniser latency is abstracted.
  *
- * When the cool reset asserts, the model records the cause
+ * One reference clock before the cool reset asserts, in the clock that ends
+ * the wait (the first one in which the acknowledges held, or the last one of
+ * the count), the model records the cause
  * (`ISOLATE_REQ_VIS.cool_reset_cause` = `seq_ack` or `seq_timeout`) and
- * captures `isolate_req_ack_i` in `ISOLATE_REQ_ACK_CAPTURE`. A fall of
+ * captures `isolate_req_ack_i` in `ISOLATE_REQ_ACK_CAPTURE`. Both come from
+ * that clock, so a change of the acknowledges before the cool reset asserts
+ * does not alter them. A fall of
  * `rst_cool_ni` while the sequence is not holding the cool reset records
  * `pin`. The record and every ISOLATE_REQ_* register live in the cold-reset
  * domain, so they survive the cool reset.
@@ -347,7 +351,8 @@ struct reset_unit_cfg {
  * | Method                 | Sensitivity         | Purpose |
  * |------------------------|---------------------|---------|
  * | `input_method`         | all input ports     | Recompute reset levels, clear register groups on reset-assert edges, detect the trigger edge and acknowledges. |
- * | `flr_assert_method`    | `flr_assert_event_` | Drive the cool-reset pulse low and record its cause. |
+ * | `flr_latch_method`     | `flr_latch_event_`  | Record the cool-reset cause and acknowledge capture in the clock that ends the wait. |
+ * | `flr_assert_method`    | `flr_assert_event_` | Drive the cool-reset pulse low. |
  * | `flr_deassert_method`  | `flr_deassert_event_`| Release the cool-reset pulse. |
  * | `output_method`        | `recompute_event_`  | **Sole driver** of every output signal. |
  *
@@ -521,6 +526,13 @@ private:
     /// Every subsystem enabled in `ISOLATE_REQ_SMCEN_REG` is high in @p acks.
     bool acks_done(uint32_t acks) const;
 
+    /// Record the cool-reset cause and acknowledge capture from the current
+    /// `isolate_req_ack_i`, in the clock that ends the wait.
+    void latch_record();
+
+    /// Scheduled `latch_record()` at the end of the full timeout.
+    void flr_latch_method();
+
     // ------------------------------------------------------------------
     // State
     // ------------------------------------------------------------------
@@ -566,9 +578,11 @@ private:
     // Isolation sequence progress.
     bool seq_busy_        = false; ///< Started and the cool-reset hold has not ended.
     bool seq_waiting_     = false; ///< Between the trigger edge and the cool-reset assertion.
+    bool seq_latched_     = false; ///< The cause and capture of this sequence are recorded.
     sc_core::sc_time seq_start_;   ///< Time of the trigger edge that started the sequence.
 
     sc_core::sc_event recompute_event_;     ///< Triggers `output_method`.
+    sc_core::sc_event flr_latch_event_;     ///< Records the cause and capture, a clock before assertion.
     sc_core::sc_event flr_assert_event_;    ///< Triggers cool-reset assertion.
     sc_core::sc_event flr_deassert_event_;  ///< Triggers cool-reset release.
 

@@ -49,7 +49,10 @@ is non-zero and `isolate_req_ack_i` is high for every enabled bit, the
 assertion comes one reference clock after the clock that sees the
 acknowledges. The cause (`seq_ack`, `seq_timeout`, or `pin` for a fall of
 `rst_cool_ni` outside the hold) is read from `ISOLATE_REQ_VIS[5:4]`, and the
-acknowledges at the assertion from `ISOLATE_REQ_ACK_CAPTURE`.
+acknowledges from `ISOLATE_REQ_ACK_CAPTURE`. Both are recorded in the clock
+that ends the wait, one reference clock before the assertion, so a later
+change of `isolate_req_ack_i` does not alter them (as `smc_cool_reset_wrap.sv`
+does with `flr_counter_expire_nxt`).
 
 `smc-vp` binds `reg_socket` on the peripheral router and wires every
 reset pin to platform signals, including WDT first/second timeout from

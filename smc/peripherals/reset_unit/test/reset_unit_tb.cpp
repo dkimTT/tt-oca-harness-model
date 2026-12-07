@@ -532,6 +532,77 @@ struct tb : sc_core::sc_module {
         isolate_ack.write(0);
         isolate_trigger.write(false);
 
+        // The cause and the capture are recorded in the clock that ends the wait
+        // (smc_cool_reset_wrap.sv, `flr_counter_expire_nxt`), one clock before the
+        // cool reset asserts. A change of the acknowledges in between is not seen.
+        // Early end: the acknowledges drop after the clock that saw them.
+        drv.write(reset_unit_cfg::ISOLATE_REQ_FLR_COUNTER_VALUE, 10);
+        drv.write(reset_unit_cfg::ISOLATE_REQ_FLR_RESET_COUNTER_VALUE, 2);
+        drv.write(reset_unit_cfg::ISOLATE_REQ_SMC_REG, 0x1u);
+        settle();
+        isolate_trigger.write(true);
+        settle();                                              // T0 + 2 ns
+        isolate_ack.write(0x00000030u);                        // seen in clock 1, asserts at 20 ns
+        sc_core::wait(5, SC_NS);                               // T0 + 7 ns
+        EXPECT_EQ(uint32_t(smc::reset_unit_cfg::COOL_CAUSE_SEQ_ACK),
+                  (drv.read(reset_unit_cfg::ISOLATE_REQ_VIS) >> 4) & 3u);
+        EXPECT_EQ(uint32_t(0x30u), drv.read(reset_unit_cfg::ISOLATE_REQ_ACK_CAPTURE));
+        isolate_ack.write(0);                                  // dropped before the assertion
+        sc_core::wait(8, SC_NS);                               // T0 + 15 ns
+        EXPECT_TRUE(cool_no.read());
+        sc_core::wait(10, SC_NS);                              // T0 + 25 ns: asserted at 20
+        EXPECT_TRUE(!cool_no.read());
+        EXPECT_EQ(uint32_t(smc::reset_unit_cfg::COOL_CAUSE_SEQ_ACK),
+                  (drv.read(reset_unit_cfg::ISOLATE_REQ_VIS) >> 4) & 3u);
+        EXPECT_EQ(uint32_t(0x30u), drv.read(reset_unit_cfg::ISOLATE_REQ_ACK_CAPTURE));
+        sc_core::wait(20, SC_NS);                              // the hold ends at T0 + 40 ns
+        EXPECT_TRUE(cool_no.read());
+        isolate_trigger.write(false);
+        settle();
+
+        // Timeout: the acknowledges complete after the last clock of the count.
+        drv.write(reset_unit_cfg::ISOLATE_REQ_FLR_COUNTER_VALUE, 3);
+        drv.write(reset_unit_cfg::ISOLATE_REQ_SMC_REG, 0x1u);
+        settle();
+        isolate_ack.write(0x00000010u);
+        isolate_trigger.write(true);
+        settle();                                              // T0 + 2 ns
+        sc_core::wait(30, SC_NS);                              // T0 + 32 ns: recorded at 30, asserts at 40
+        isolate_ack.write(0x00000030u);                        // complete one clock too late
+        sc_core::wait(3, SC_NS);                               // T0 + 35 ns
+        EXPECT_TRUE(cool_no.read());
+        sc_core::wait(10, SC_NS);                              // T0 + 45 ns
+        EXPECT_TRUE(!cool_no.read());
+        EXPECT_EQ(uint32_t(smc::reset_unit_cfg::COOL_CAUSE_SEQ_TIMEOUT),
+                  (drv.read(reset_unit_cfg::ISOLATE_REQ_VIS) >> 4) & 3u);
+        EXPECT_EQ(uint32_t(0x10u), drv.read(reset_unit_cfg::ISOLATE_REQ_ACK_CAPTURE));
+        sc_core::wait(30, SC_NS);
+        EXPECT_TRUE(cool_no.read());
+        isolate_ack.write(0);
+        isolate_trigger.write(false);
+        settle();
+
+        // Acknowledges that complete in the last clock of the count still count
+        // (the RTL tests them in the clock that ends the count).
+        drv.write(reset_unit_cfg::ISOLATE_REQ_SMC_REG, 0x1u);
+        settle();
+        isolate_ack.write(0x00000010u);
+        isolate_trigger.write(true);
+        settle();                                              // T0 + 2 ns
+        sc_core::wait(25, SC_NS);                              // T0 + 27 ns: clock 3 of 3
+        isolate_ack.write(0x00000030u);
+        sc_core::wait(10, SC_NS);                              // T0 + 37 ns: recorded at 30
+        isolate_ack.write(0);
+        sc_core::wait(10, SC_NS);                              // T0 + 47 ns: asserted at 40
+        EXPECT_TRUE(!cool_no.read());
+        EXPECT_EQ(uint32_t(smc::reset_unit_cfg::COOL_CAUSE_SEQ_ACK),
+                  (drv.read(reset_unit_cfg::ISOLATE_REQ_VIS) >> 4) & 3u);
+        EXPECT_EQ(uint32_t(0x30u), drv.read(reset_unit_cfg::ISOLATE_REQ_ACK_CAPTURE));
+        sc_core::wait(30, SC_NS);
+        EXPECT_TRUE(cool_no.read());
+        isolate_trigger.write(false);
+        settle();
+
         // N = 0 asserts one clock after the trigger edge.
         drv.write(reset_unit_cfg::ISOLATE_REQ_FLR_COUNTER_VALUE, 0);
         drv.write(reset_unit_cfg::ISOLATE_REQ_SMC_REG, 0x1u);
