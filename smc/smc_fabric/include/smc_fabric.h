@@ -368,11 +368,18 @@ private:
     static constexpr uint32_t DACCEL_DMA_END  = 0xC003'9000u;
 
     // periph_reg (AXI4-Lite 32) — smc_local_xbar_pkg.sv
-    // SMC_RESET_UNIT through the end of the SMC_MISC_WRAP page.  The VP parks
-    // the AOU CSRs, which have no slot in smc_top, at 0xC000_C000 inside this
-    // window (realignment decision D1=A).
+    // SMC_RESET_UNIT through the end of the SMC_MISC_WRAP page (includes
+    // smc_pwm at 0xC000_C000 and smc_misc_wrap at 0xC000_D000).
     static constexpr uint32_t PERIPH_MAIN_BASE = 0xC000'2000u;
     static constexpr uint32_t PERIPH_MAIN_END  = 0xC000'E000u;
+
+    // VP-ONLY: AOU CSR park.  The AOU is not part of smc_top, so it has no RTL
+    // slot; it is parked in the unmapped gap above smc_misc_wrap and routed to
+    // the peripheral port.  This window is the single deliberate deviation from
+    // smc_local_xbar_pkg.sv — every other range in this file is the RTL value.
+    // Remove it if the AOU ever gains a real slot.
+    static constexpr uint32_t AOU_PARK_BASE = 0xC000'E000u;
+    static constexpr uint32_t AOU_PARK_END  = 0xC000'F000u;
     static constexpr uint32_t PERIPH_EXT_BASE  = 0xC040'0000u;
     static constexpr uint32_t PERIPH_EXT_END   = 0xC080'0000u;
     // OCA I3C wraps live above the DMA window (smc_top.rdl); routed to
